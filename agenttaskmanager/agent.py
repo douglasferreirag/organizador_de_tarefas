@@ -19,6 +19,66 @@ def get_temporal_context():
     return now.strftime('%Y/%m/%d %H:%M:%S')
 
 
+def adicionar_tarefa(nome_da_task: str, descricao_da_task: str, due_date: str):
+    
+    client = TrelloClient(
+        api_key=API_KEY,
+        api_secret=API_SECRET,
+        token=TOKEN
+    )
+    client.list_boards()
+    # Obter o board (você precisa do ID ou nome do board)
+    boards = client.list_boards()
+    meu_board = [b for b in boards if b.name == 'DIO'][0]
+
+    # Obter a lista onde quer adicionar o card
+    listas = meu_board.list_lists()
+
+    minha_lista = [l for l in listas if l.name.upper() == 'TO DO' or l.name.upper()== 'A FAZER'][0]
+    
+    # Criar o card (task)
+    minha_lista.add_card(
+        name=nome_da_task,
+        desc=descricao_da_task,
+        due=due_date
+    )
+
+def listar_tarefas(status: str = "todas"):
+    client = TrelloClient(
+        api_key=API_KEY,
+        api_secret=API_SECRET,
+        token=TOKEN
+    )
+
+    boards = client.list_boards()
+    meu_board = [b for b in boards if b.name == 'DIO'][0]
+    listas = meu_board.list_lists()        
+
+    if status.lower() == "todas":
+        listas_filtradas = listas
+    elif status.lower() == "a fazer":
+        listas_filtradas = [l for l in listas if l.name.upper() in ['A FAZER', 'TO DO', 'TODO']]
+    elif status.lower() == "em andamento":
+        listas_filtradas = [l for l in listas if l.name.upper() in ['EM ANDAMENTO', 'DOING']]
+    elif status.lower() == "concluido":
+        listas_filtradas = [l for l in listas if l.name.upper() in ['CONCLUÍDO', 'CONCLUIDO', 'DONE']]
+    else:
+        listas_filtradas = listas
+
+    tarefas = []
+
+    for lista in listas_filtradas:
+        cards = lista.list_cards()
+        for card in cards:
+            tarefas.append({
+                "nome": card.name,
+                "descricao": card.desc,
+                "vencimento": card.due,
+                "status": lista.name,
+                "id": card.id
+            })
+    
+    return tarefas
 
 
 
@@ -47,4 +107,5 @@ root_agent = Agent(
 
 
     ''',
+    tools=[get_temporal_context, adicionar_tarefa, listar_tarefas],
 )
