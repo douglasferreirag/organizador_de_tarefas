@@ -80,6 +80,61 @@ def listar_tarefas(status: str = "todas"):
     
     return tarefas
 
+def mudar_status_tarefa(nome_da_task: str, novo_status: str) -> str:
+    try:
+        client = TrelloClient(
+            api_key=API_KEY,
+            api_secret=API_SECRET,
+            token=TOKEN
+        )
+
+        boards = client.list_boards()
+        meu_board = [b for b in boards if b.name == 'DIO'][0]
+        listas = meu_board.list_lists()
+                       
+        # Mapear status para listas
+        status_map = {
+            "a fazer": "A FAZER",
+            "em andamento": "EM ANDAMENTO",
+            "concluido": "CONCLUÍDO"
+        }
+        
+        nome_lista_destino = status_map.get(novo_status.lower())
+
+        if not nome_lista_destino:
+            return f"❌ Status inválido. Use: 'a fazer', 'em andamento' ou 'concluido'"
+        
+        # Encontrar lista de destino
+        lista_destino = next(
+            (l for l in listas if l.name.upper() == nome_lista_destino.upper()), 
+            None
+        )
+
+        if not lista_destino:
+            return f"❌ Lista '{nome_lista_destino}' não encontrada no board"
+        
+         # Buscar card em todas as listas
+        card_encontrado = None
+        lista_origem = None
+
+        for lista in listas:
+            cards = lista.list_cards()
+            card_encontrado = next(
+                (c for c in cards if c.name.lower() == nome_da_task.lower()), 
+                None
+            )
+            if card_encontrado:
+                lista_origem = lista
+                break
+        
+        if not card_encontrado:
+            return f"❌ Card '{nome_da_task}' não encontrado"
+        
+        # Mover
+        card_encontrado.change_list(lista_destino.id)
+        return f"✅ '{nome_da_task}': {lista_origem.name} → {lista_destino.name}"
+    except Exception as e:
+        return f"❌ Erro: {str(e)}"
 
 
 root_agent = Agent(
@@ -107,5 +162,5 @@ root_agent = Agent(
 
 
     ''',
-    tools=[get_temporal_context, adicionar_tarefa, listar_tarefas],
+     tools=[get_temporal_context, adicionar_tarefa, listar_tarefas, mudar_status_tarefa],
 )
